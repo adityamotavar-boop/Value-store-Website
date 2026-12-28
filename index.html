@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Value Store: business data</title>
+<meta name="description" content="Company and mailing lists sorted by industry and region.">
+<script src="products.js"></script>
+<script>
+/* Backup list, used only if products.js is missing */
+if (typeof SETTINGS === "undefined" || typeof PRODUCTS === "undefined") {
+window.SETTINGS = {
+ "email": "",
+ "address": ""
+};
+window.PRODUCTS = [["msme", "Companies", "All India MSME Companies", "", ""], ["impex", "Companies", "Import and Export Companies", "", ""], ["west", "Region", "West India Manufacturing Companies", "", ""], ["south", "Region", "South India Manufacturing Companies", "", ""], ["eng", "Industry", "Engineering and Machine Tools", "", ""], ["elec", "Industry", "Electronics and Electrical", "", ""], ["auto", "Industry", "Automobile Industry", "", ""], ["food", "Industry", "Food and FMCG Companies", "", ""], ["plastic", "Industry", "Plastic Industry", "", ""], ["print", "Industry", "Printing and Packaging", "", ""], ["chem", "Retail", "Chemist Shops", "", ""], ["hard", "Retail", "Building Material and Hardware Dealers", "", ""]];
+}
+</script>
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f7f6f1;color:#12211d;line-height:1.55}
+.wrap{max-width:1160px;margin:0 auto;padding:64px 24px}
+header{background:#fff;border-bottom:1px solid #dfe3de}
+header .wrap,footer{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header .wrap{padding:14px 24px}
+.logo{font-size:24px;font-weight:800;color:#0f3d33}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a{padding:10px 12px;text-decoration:none;color:#0f3d33;font-weight:600}
+.dark{background:#0f3d33;color:#fff}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.08;margin:0 0 20px;max-width:760px;text-wrap:balance}
+h2{font-size:clamp(28px,4vw,38px);line-height:1.15;margin:0 0 24px}
+.btn{display:inline-block;min-height:44px;padding:10px 22px;border-radius:8px;border:1px solid #0f3d33;background:#0f3d33;color:#fff;font:600 15px/22px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn.ghost{background:#fff;color:#0f3d33}
+.btn.gold{background:#f2b230;border-color:#f2b230;color:#12211d}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+article{background:#fff;border:1px solid #dfe3de;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px}
+article h3{margin:0;font-size:21px;line-height:1.3;flex-grow:1}
+.tag{font-size:13px;font-weight:600;color:#1d6b59}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+footer{max-width:1160px;margin:0 auto;padding:20px 24px;font-size:14px}
+footer a{color:#fff}
+article img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#f0f2ee;border-radius:8px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="logo">The Value Store</div>
+  <nav><a href="#catalogue">Products</a><a href="#how">How it works</a><a href="#contactus">Contact</a></nav>
+</div></header>
+
+<section class="dark"><div class="wrap">
+  <h1>Business data for your next sales campaign</h1>
+  <p>Company and mailing lists sorted by industry and region. Pick the list you need and buy it online.</p>
+  <a class="btn gold" href="#catalogue">Browse products</a>
+</div></section>
+
+<main>
+<section id="catalogue" class="wrap">
+  <h2>Choose your product</h2>
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section id="how" class="wrap">
+  <h2>How it works</h2>
+  <p><b>1. Pick a list.</b> Choose the product you need.<br>
+  <b>2. Pay online.</b> Buy now opens a secure SuperProfile checkout.<br>
+  <b>3. Receive your file.</b> It is delivered after payment.</p>
+  <p>Please use business contacts responsibly: follow applicable data protection and marketing rules, and honour opt-out requests.</p>
+</section>
+<section id="contactus" class="wrap">
+  <h2>Contact us</h2>
+  <p>For a custom list or help with a purchase, get in touch.</p>
+  <p id="reach"></p>
+</section>
+</main>
+
+<div class="dark"><footer><span>© 2026 The Value Store</span><span><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a> · <a href="returns.html">Return Policy</a></span><span id="contact"></span></footer></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let filter = "All";
+const priceText = (p) => p ? "₹" + Number(p).toLocaleString("en-IN") : "Price on request";
+function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+function button(text, cls, onClick) { const b = el("button", text, cls); b.type = "button"; b.onclick = onClick; return b; }
+function render() {
+  $("filters").replaceChildren(...["All", ...new Set(PRODUCTS.map((p) => p[1]))].map((g) => {
+    const b = button(g, g === filter ? "btn" : "btn ghost", () => { filter = g; render(); });
+    b.setAttribute("aria-pressed", g === filter);
+    return b;
+  }));
+  $("grid").replaceChildren(...PRODUCTS.filter((p) => filter === "All" || p[1] === filter).map(([id, group, name, price, records, link, image]) => {
+    const card = el("article"), row = el("div", "", "row");
+    if (/^data:image\//.test(image || "")) { const img = el("img"); img.src = image; img.alt = name; card.append(img); }
+    card.append(el("div", group, "tag"), el("h3", name));
+    if (records) card.append(el("div", records + " records"));
+    let action;
+    if (/^https:\/\//.test(link || "")) {
+      action = el("a", "Buy now", "btn gold");
+      action.href = link; action.target = "_blank"; action.rel = "noopener";
+    } else {
+      action = el("span", "Coming soon", "tag");
+    }
+    row.append(el("b", priceText(price)), action);
+    card.append(row);
+    return card;
+  }));
+}
+if (SETTINGS.email) { const m = el("a", " " + SETTINGS.email); m.href = "mailto:" + SETTINGS.email; $("reach").append(m); }
+render();
+</script>
+</body>
+</html>

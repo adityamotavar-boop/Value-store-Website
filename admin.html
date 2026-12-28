@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>The Value Store admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1000px;padding:24px;font-family:system-ui,sans-serif;background:#f7f6f1;color:#12211d}
+h1,h2{color:#0f3d33}
+.item,.set{display:grid;gap:8px;background:#fff;border:1px solid #dfe3de;border-radius:10px;padding:12px;margin-bottom:10px}
+.item{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+label{display:block;font-size:13px;font-weight:600}
+input{width:100%;min-height:44px;padding:8px;border:1px solid #9aa8a2;border-radius:8px;font:inherit}
+button{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid #0f3d33;background:#fff;color:#0f3d33;font:600 15px system-ui,sans-serif;cursor:pointer}
+button.main{background:#0f3d33;color:#fff}
+#msg{font-weight:600}
+</style>
+</head>
+<body>
+<h1>The Value Store admin</h1>
+<p>Make your changes, press <b>Save products.js</b>, then upload that file to your website, replacing the old one. Nothing changes on the website until you upload it.</p>
+<p><label for="open">Load a saved products.js (use the newest one)</label><input type="file" id="open" accept=".js"></p>
+<h2>Contact details</h2>
+<div class="set" id="settings"></div>
+<h2>Products</h2>
+<div id="list"></div>
+<p><button type="button" id="add">+ Add product</button> <button type="button" class="main" id="save">Save products.js</button></p>
+<p id="msg" role="status"></p>
+<script src="products.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let settings = typeof SETTINGS === "undefined" ? {email:"",address:""} : {...SETTINGS};
+let items = typeof PRODUCTS === "undefined" ? [] : PRODUCTS.map((p) => [...p]);
+let dirty = false;
+function field(text, value, onInput) {
+  const label = document.createElement("label"), input = document.createElement("input");
+  input.value = value;
+  input.oninput = () => { dirty = true; onInput(input.value); };
+  label.append(text, input);
+  return label;
+}
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 600 / Math.max(bitmap.width, bitmap.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bitmap.width * scale); c.height = Math.round(bitmap.height * scale);
+  const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(bitmap, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+function imageField(p) {
+  const box = document.createElement("div"), label = document.createElement("label"), input = document.createElement("input");
+  input.type = "file"; input.accept = "image/*";
+  input.onchange = async () => {
+    if (!input.files[0]) return;
+    try { p[6] = await shrink(input.files[0]); dirty = true; render(); }
+    catch { $("msg").textContent = "That image could not be read. Try a JPG or PNG."; }
+  };
+  label.append("Product image", input); box.append(label);
+  if (p[6]) {
+    const img = document.createElement("img"), rm = document.createElement("button");
+    img.src = p[6]; img.alt = p[2]; img.style.cssText = "display:block;max-width:120px;max-height:90px;margin:6px 0";
+    rm.type = "button"; rm.textContent = "Remove image";
+    rm.onclick = () => { p[6] = ""; dirty = true; render(); };
+    box.append(img, rm);
+  }
+  return box;
+}
+function render() {
+  $("settings").replaceChildren(
+    field("Email", settings.email, (v) => settings.email = v),
+    field("Address", settings.address, (v) => settings.address = v));
+  $("list").replaceChildren(...items.map((p, i) => {
+    const row = document.createElement("div"), del = document.createElement("button");
+    row.className = "item";
+    del.type = "button"; del.textContent = "Remove";
+    del.onclick = () => { if (confirm("Remove " + (p[2] || "this product") + "?")) { items.splice(i, 1); dirty = true; render(); } };
+    row.append(field("Product name", p[2], (v) => p[2] = v), field("Category", p[1], (v) => p[1] = v),
+      field("Price (₹)", p[3], (v) => p[3] = v), field("Number of records", p[4], (v) => p[4] = v), field("Superprofile payment link", p[5] || "", (v) => p[5] = v), imageField(p), del);
+    return row;
+  }));
+}
+$("add").onclick = () => { items.push(["p" + Date.now(), "", "", "", "", "", ""]); dirty = true; render(); $("list").lastChild.querySelector("input").focus(); };
+$("open").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const m = (await file.text()).match(/const SETTINGS = ([\s\S]*?);\s*const PRODUCTS = ([\s\S]*);\s*$/);
+    const s = JSON.parse(m[1]), p = JSON.parse(m[2]);
+    settings = s; items = p; render();
+    $("msg").textContent = "Loaded " + items.length + " products.";
+  } catch { $("msg").textContent = "That file could not be read. Choose a products.js saved by this page."; }
+};
+$("save").onclick = () => {
+  const clean = items.map((p) => [p[0], p[1].trim(), p[2].trim(), String(p[3]).replace(/[₹,\s]/g, ""), String(p[4]).trim(), String(p[5] || "").trim(), p[6] || ""]);
+  if (clean.some((p) => p[5] && !/^https:\/\//.test(p[5]))) { $("msg").textContent = "Payment links must start with https://"; return; }
+  if (clean.some((p) => !p[1] || !p[2])) { $("msg").textContent = "Every product needs a name and a category."; return; }
+  if (clean.some((p) => p[3] && !(Number(p[3]) >= 0))) { $("msg").textContent = "Prices must be numbers, such as 1500."; return; }
+  const s = {email: settings.email.trim(), address: settings.address.trim()};
+  const text = "const SETTINGS = " + JSON.stringify(s) + ";\nconst PRODUCTS = " + JSON.stringify(clean) + ";\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type: "text/javascript"}));
+  a.download = "products.js"; a.click();
+  dirty = false;
+  $("msg").textContent = "Saved to your downloads. Now upload products.js to your website.";
+};
+window.onbeforeunload = (e) => { if (dirty) e.preventDefault(); };
+render();
+</script>
+</body>
+</html>
