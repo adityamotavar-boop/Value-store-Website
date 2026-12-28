@@ -82,12 +82,16 @@ article img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#f0f2ee;bo
 <script>
 const $ = (id) => document.getElementById(id);
 let filter = "All";
-const priceText = (p) => p ? "₹" + Number(p).toLocaleString("en-IN") : "Price on request";
+const priceText = (p) => p && Number.isFinite(Number(p)) && Number(p) >= 0 ? "₹" + Number(p).toLocaleString("en-IN") : "Price on request";
+function isPayLink(v) {
+  try { const u = new URL(v); return u.protocol === "https:" && (u.hostname === "superprofile.bio" || u.hostname.endsWith(".superprofile.bio")); }
+  catch { return false; }
+}
 function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
 function button(text, cls, onClick) { const b = el("button", text, cls); b.type = "button"; b.onclick = onClick; return b; }
 function render() {
   $("filters").replaceChildren(...["All", ...new Set(PRODUCTS.map((p) => p[1]))].map((g) => {
-    const b = button(g, g === filter ? "btn" : "btn ghost", () => { filter = g; render(); });
+    const b = button(g, g === filter ? "btn" : "btn ghost", () => { filter = g; render(); $("filters").querySelector('[aria-pressed="true"]').focus(); });
     b.setAttribute("aria-pressed", g === filter);
     return b;
   }));
@@ -97,7 +101,7 @@ function render() {
     card.append(el("div", group, "tag"), el("h3", name));
     if (records) card.append(el("div", records + " records"));
     let action;
-    if (/^https:\/\//.test(link || "")) {
+    if (isPayLink(link)) {
       action = el("a", "Buy now", "btn gold");
       action.href = link; action.target = "_blank"; action.rel = "noopener";
     } else {
@@ -109,6 +113,7 @@ function render() {
   }));
 }
 if (SETTINGS.email) { const m = el("a", " " + SETTINGS.email); m.href = "mailto:" + SETTINGS.email; $("reach").append(m); }
+if (SETTINGS.address) $("reach").after(el("p", SETTINGS.address));
 render();
 </script>
 </body>

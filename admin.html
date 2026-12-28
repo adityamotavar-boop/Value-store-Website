@@ -41,6 +41,11 @@ function field(text, value, onInput) {
   label.append(text, input);
   return label;
 }
+function isPayLink(v) {
+  try { const u = new URL(v); return u.protocol === "https:" && (u.hostname === "superprofile.bio" || u.hostname.endsWith(".superprofile.bio")); }
+  catch { return false; }
+}
+const picks = new WeakMap();
 async function shrink(file) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 600 / Math.max(bitmap.width, bitmap.height));
@@ -56,15 +61,20 @@ function imageField(p) {
   input.type = "file"; input.accept = "image/*";
   input.onchange = async () => {
     if (!input.files[0]) return;
-    try { p[6] = await shrink(input.files[0]); dirty = true; render(); }
-    catch { $("msg").textContent = "That image could not be read. Try a JPG or PNG."; }
+    const pick = {};
+    picks.set(p, pick);
+    try {
+      const data = await shrink(input.files[0]);
+      if (picks.get(p) !== pick) return;
+      p[6] = data; dirty = true; render();
+    } catch { $("msg").textContent = "That image could not be read. Try a JPG or PNG."; }
   };
   label.append("Product image", input); box.append(label);
   if (p[6]) {
     const img = document.createElement("img"), rm = document.createElement("button");
     img.src = p[6]; img.alt = p[2]; img.style.cssText = "display:block;max-width:120px;max-height:90px;margin:6px 0";
     rm.type = "button"; rm.textContent = "Remove image";
-    rm.onclick = () => { p[6] = ""; dirty = true; render(); };
+    rm.onclick = () => { picks.delete(p); p[6] = ""; dirty = true; render(); };
     box.append(img, rm);
   }
   return box;
@@ -87,23 +97,25 @@ $("add").onclick = () => { items.push(["p" + Date.now(), "", "", "", "", "", ""]
 $("open").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  if (dirty && !confirm("Loading this file will discard your unsaved changes. Continue?")) { e.target.value = ""; return; }
   try {
     const m = (await file.text()).match(/const SETTINGS = ([\s\S]*?);\s*const PRODUCTS = ([\s\S]*);\s*$/);
     const s = JSON.parse(m[1]), p = JSON.parse(m[2]);
-    settings = s; items = p; render();
+    settings = s; items = p; dirty = false; render();
     $("msg").textContent = "Loaded " + items.length + " products.";
   } catch { $("msg").textContent = "That file could not be read. Choose a products.js saved by this page."; }
 };
 $("save").onclick = () => {
   const clean = items.map((p) => [p[0], p[1].trim(), p[2].trim(), String(p[3]).replace(/[₹,\s]/g, ""), String(p[4]).trim(), String(p[5] || "").trim(), p[6] || ""]);
-  if (clean.some((p) => p[5] && !/^https:\/\//.test(p[5]))) { $("msg").textContent = "Payment links must start with https://"; return; }
+  if (clean.some((p) => p[5] && !isPayLink(p[5]))) { $("msg").textContent = "Use your Superprofile payment link (https://superprofile.bio/...)."; return; }
   if (clean.some((p) => !p[1] || !p[2])) { $("msg").textContent = "Every product needs a name and a category."; return; }
-  if (clean.some((p) => p[3] && !(Number(p[3]) >= 0))) { $("msg").textContent = "Prices must be numbers, such as 1500."; return; }
+  if (clean.some((p) => p[3] && !(Number.isFinite(Number(p[3])) && Number(p[3]) >= 0))) { $("msg").textContent = "Prices must be numbers, such as 1500."; return; }
   const s = {email: settings.email.trim(), address: settings.address.trim()};
   const text = "const SETTINGS = " + JSON.stringify(s) + ";\nconst PRODUCTS = " + JSON.stringify(clean) + ";\n";
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], {type: "text/javascript"}));
   a.download = "products.js"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   dirty = false;
   $("msg").textContent = "Saved to your downloads. Now upload products.js to your website.";
 };
