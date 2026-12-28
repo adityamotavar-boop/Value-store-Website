@@ -28,9 +28,10 @@ header .wrap{padding:14px 24px}
 .logo{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:800;color:#141414}
 .logo img{height:48px;width:auto}
 .logo b{color:#c8101a}
-.hero{display:flex;flex-wrap:wrap-reverse;gap:40px;align-items:center;justify-content:center}
-.hero>div{flex:1 1 380px}
-.hero>img{width:min(380px,100%);height:auto}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:32px;align-items:center}
+.hero>img{width:min(360px,100%);height:auto;justify-self:center}
+.hero h1{font-size:clamp(32px,5vw,56px)}
+@media (max-width:700px){.hero{grid-template-columns:1fr;padding-top:32px}.hero>img{width:200px;order:-1}}
 nav{display:flex;flex-wrap:wrap;gap:4px}
 nav a{padding:10px 12px;text-decoration:none;color:#141414;font-weight:600}
 .dark{background:#141414;color:#fff}
